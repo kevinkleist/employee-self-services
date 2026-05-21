@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAP SuccessFactors ESS Widget</title>
+    <style>
+        /* Scoped styling for widget isolation */
+        .sf-widget {
+            --sf-blue: #0a6ed1; /* SAP Fiori-like blue */
+            --sf-blue-hover: #085caf;
+            --bg-color: #f2f7fa; /* Light SAP background */
+            --tile-bg: #ffffff;
+            --text-main: #32363a;
+            --text-sub: #6a6d70;
+            --border: #e4e4e4;
+            --focus-ring: rgba(10, 110, 209, 0.4);
+            
+            font-family: "72", "72full", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 16px;
+            box-sizing: border-box;
+            max-width: 600px;
+            margin: 0 auto;
+            border-radius: 16px;
+            position: relative;
+            overflow: hidden;
+            min-height: 540px;
+            line-height: 1.5;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        .sf-widget * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* Views management (Smooth sliding/fade effect) */
+        .sf-view {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            display: none;
+            opacity: 0;
+            transform: translateX(10px);
+        }
+        .sf-view.active {
+            display: block;
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* Header */
+        .sf-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 24px;
+            gap: 12px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .sf-logo-icon {
+            width: 32px;
+            height: 32px;
+            fill: var(--sf-blue);
+        }
+
+        .sf-header h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        /* Tile Grid */
+        .sf-tile-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        /* Tile Styling */
+        .sf-tile {
+            background-color: var(--tile-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 120px;
+            transition: transform 0.1s ease, box-shadow 0.2s ease;
+            text-align: left;
+            position: relative;
+        }
+
+        .sf-tile:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            border-color: #d1d1d1;
+        }
+        
+        .sf-tile:active {
+            transform: scale(0.97);
+        }
+
+        .sf-tile-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--sf-blue);
+            margin-bottom: 4px;
+            line-height: 1.3;
+        }
+
+        .sf-tile-subtitle {
+            font-size: 0.75rem;
+            color: var(--text-sub);
+        }
+
+        .sf-tile-icon {
+            align-self: flex-end;
+            margin-top: auto;
+            color: var(--text-sub);
+            opacity: 0.8;
+        }
+
+        .sf-tile-icon svg {
+            width: 28px;
+            height: 28px;
+            fill: currentColor;
+        }
+
+        /* Subpage Styling */
+        .sf-subpage-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .sf-back-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            color: var(--sf-blue);
+            transition: background-color 0.2s;
+        }
+        .sf-back-btn:hover {
+            background-color: rgba(10, 110, 209, 0.1);
+        }
+
+        .sf-back-btn svg {
+            width: 24px;
+            height: 24px;
+            fill: currentColor;
+        }
+
+        .sf-subpage-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        /* Forms in Subpages */
+        .sf-form-group {
+            margin-bottom: 16px;
+        }
+
+        .sf-form-label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-sub);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .sf-form-input {
+            width: 100%;
+            padding: 12px 14px;
+            font-size: 1rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background-color: #fff;
+            color: var(--text-main);
+            transition: border-color 0.2s, box-shadow 0.2s;
+            font-family: inherit;
+        }
+
+        .sf-form-input:focus {
+            outline: none;
+            border-color: var(--sf-blue);
+            box-shadow: 0 0 0 3px var(--focus-ring);
+        }
+
+        .sf-form-input[readonly] {
+            background-color: #f9f9f9;
+            color: var(--text-sub);
+            cursor: not-allowed;
+        }
+
+        .sf-btn-primary {
+            width: 100%;
+            padding: 14px;
+            background-color: var(--sf-blue);
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            margin-top: 16px;
+        }
+
+        .sf-btn-primary:hover {
+            background-color: var(--sf-blue-hover);
+        }
+
+        .sf-success-msg {
+            display: none;
+            padding: 12px;
+            background-color: #e6f2eb;
+            color: #0b7a3e;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        /* Adjustments for very small screens */
+        @media (max-width: 360px) {
+            .sf-tile-grid {
+                grid-template-columns: 1fr;
+            }
+            .sf-tile {
+                min-height: auto;
+                flex-direction: row;
+                align-items: center;
+                padding: 16px;
+            }
+            .sf-tile-icon {
+                margin-top: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="sf-widget">
+    
+    <div id="view-dashboard" class="sf-view active">
+        <div class="sf-header">
+            <svg class="sf-logo-icon" viewBox="0 0 24 24">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+            </svg>
+            <h2 data-i18n="widgetTitle">Employee Self-Services</h2>
+        </div>
+
+        <div class="sf-tile-grid">
+            <button class="sf-tile" onclick="openSubpage('profile')">
+                <div>
+                    <div class="sf-tile-title" data-i18n="tileProfile">Mein Profil</div>
+                    <div class="sf-tile-subtitle" data-i18n="subProfile">Profil anzeigen</div>
+                </div>
+                <div class="sf-tile-icon">
+                    <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                </div>
+            </button>
+
+            <button class="sf-tile" onclick="openSubpage('personal')">
+                <div>
+                    <div class="sf-tile-title" data-i18n="tilePersonal">Meine pers. Daten</div>
+                    <div class="sf-tile-subtitle" data-i18n="subPersonal">Details aktualisieren</div>
+                </div>
+                <div class="sf-tile-icon">
+                    <svg viewBox="0 0 24 24"><path d="M3 5v14h18V5H3zm16 12H5V7h14v10zm-9-8H8v2h2V9zm0 4H8v2h2v-2zm4-4h-2v2h2V9zm0 4h-2v2h2v-2zM6 9h2v2H6V9zm0 4h2v2H6v-2zm10-4h-2v2h2V9zm0 4h-2v2h2v-2z"/></svg>
+                </div>
+            </button>
+
+            <button class="sf-tile" onclick="openSubpage('address')">
+                <div>
+                    <div class="sf-tile-title" data-i18n="tileAddress">Meine Adressen</div>
+                    <div class="sf-tile-subtitle" data-i18n="subAddress">Wohnsitz verwalten</div>
+                </div>
+                <div class="sf-tile-icon">
+                    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                </div>
+            </button>
+
+            <button class="sf-tile" onclick="openSubpage('bank')">
+                <div>
+                    <div class="sf-tile-title" data-i18n="tileBank">Meine Bankangaben</div>
+                    <div class="sf-tile-subtitle" data-i18n="subBank">Verbindung ändern</div>
+                </div>
+                <div class="sf-tile-icon">
+                    <svg viewBox="0 0 24 24"><path d="M4 10h3v7H4zM10.5 10h3v7h-3zM2 19h20v3H2zM17 10h3v7h-3zM12 1L2 6v2h20V6L12 1z"/></svg>
+                </div>
+            </button>
+        </div>
+    </div>
+
+    <div id="view-subpage" class="sf-view">
+        <div class="sf-subpage-header">
+            <button class="sf-back-btn" onclick="closeSubpage()">
+                <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+            </button>
+            <div class="sf-subpage-title" id="sf-subpage-title">Details</div>
+        </div>
+        
+        <div id="sf-success-msg" class="sf-success-msg" data-i18n="saveSuccess">Änderungen erfolgreich gespeichert.</div>
+
+        <form id="sf-dynamic-form" onsubmit="handleFormSubmit(event)">
+            <div id="sf-form-content">
+                </div>
+            <button type="submit" class="sf-btn-primary" id="sf-save-btn" data-i18n="btnSave">Speichern</button>
+        </form>
+    </div>
+
+</div>
+
+<script>
+    (function() {
+        // Translation Dictionary
+        const translations = {
+            en: {
+                widgetTitle: "Employee Self-Services",
+                tileProfile: "My Profile",
+                subProfile: "View your profile",
+                tilePersonal: "Personal Data",
+                subPersonal: "Update details",
+                tileAddress: "My Addresses",
+                subAddress: "Manage home address",
+                tileBank: "Bank Details",
+                subBank: "Update banking info",
+                btnSave: "Save Changes",
+                saveSuccess: "Changes saved successfully.",
+                
+                // Form Labels
+                lblEmpId: "Employee ID",
+                lblDept: "Department",
+                lblJob: "Job Title",
+                lblFName: "First Name",
+                lblLName: "Last Name",
+                lblEmail: "Private Email",
+                lblPhone: "Mobile Phone",
+                lblStreet: "Street & Number",
+                lblZipCity: "ZIP / City",
+                lblCountry: "Country",
+                lblBankName: "Bank Name",
+                lblIban: "IBAN"
+            },
+            de: {
+                widgetTitle: "Mitarbeiter Self-Services",
+                tileProfile: "Mein Profil",
+                subProfile: "Profil anzeigen",
+                tilePersonal: "Meine pers. Daten",
+                subPersonal: "Details aktualisieren",
+                tileAddress: "Meine Adressen",
+                subAddress: "Wohnsitz verwalten",
+                tileBank: "Meine Bankangaben",
+                subBank: "Verbindung ändern",
+                btnSave: "Änderungen speichern",
+                saveSuccess: "Änderungen erfolgreich gespeichert.",
+                
+                // Form Labels
+                lblEmpId: "Personalnummer",
+                lblDept: "Abteilung",
+                lblJob: "Position",
+                lblFName: "Vorname",
+                lblLName: "Nachname",
+                lblEmail: "Private E-Mail",
+                lblPhone: "Mobilnummer",
+                lblStreet: "Straße & Hausnummer",
+                lblZipCity: "PLZ / Ort",
+                lblCountry: "Land",
+                lblBankName: "Name der Bank",
+                lblIban: "IBAN"
+            }
+        };
+
+        // Detect language
+        const userLang = navigator.language || navigator.userLanguage;
+        const langCode = userLang.startsWith('de') ? 'de' : 'en';
+        const t = translations[langCode];
+
+        // Apply translations
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (t[key]) el.innerText = t[key];
+        });
+
+        // Form Configuration Data for each Tile
+        const pageConfigs = {
+            profile: {
+                titleKey: 'tileProfile',
+                showSave: false, // Profile is read-only here
+                fields: [
+                    { id: 'f_empid', labelKey: 'lblEmpId', val: 'DE-849201', readonly: true },
+                    { id: 'f_job', labelKey: 'lblJob', val: 'Senior Specialist', readonly: true },
+                    { id: 'f_dept', labelKey: 'lblDept', val: 'Sales & Marketing', readonly: true }
+                ]
+            },
+            personal: {
+                titleKey: 'tilePersonal',
+                showSave: true,
+                fields: [
+                    { id: 'f_fname', labelKey: 'lblFName', val: 'Max', readonly: false },
+                    { id: 'f_lname', labelKey: 'lblLName', val: 'Mustermann', readonly: false },
+                    { id: 'f_email', labelKey: 'lblEmail', val: 'max.muster@privat.com', readonly: false, type: 'email' },
+                    { id: 'f_phone', labelKey: 'lblPhone', val: '+49 151 12345678', readonly: false, type: 'tel' }
+                ]
+            },
+            address: {
+                titleKey: 'tileAddress',
+                showSave: true,
+                fields: [
+                    { id: 'f_street', labelKey: 'lblStreet', val: 'Musterstraße 12', readonly: false },
+                    { id: 'f_zip', labelKey: 'lblZipCity', val: '10115 Berlin', readonly: false },
+                    { id: 'f_country', labelKey: 'lblCountry', val: 'Deutschland', readonly: false }
+                ]
+            },
+            bank: {
+                titleKey: 'tileBank',
+                showSave: true,
+                fields: [
+                    { id: 'f_bank', labelKey: 'lblBankName', val: 'Deutsche Musterbank', readonly: false },
+                    { id: 'f_iban', labelKey: 'lblIban', val: 'DE89 1001 1001 0123 4567 89', readonly: false }
+                ]
+            }
+        };
+
+        // Navigation Functions
+        window.openSubpage = function(id) {
+            const config = pageConfigs[id];
+            if (!config) return;
+
+            // Set Title
+            document.getElementById('sf-subpage-title').innerText = t[config.titleKey];
+            
+            // Build Form Content
+            const contentDiv = document.getElementById('sf-form-content');
+            contentDiv.innerHTML = '';
+            
+            config.fields.forEach(f => {
+                const group = document.createElement('div');
+                group.className = 'sf-form-group';
+                
+                const label = document.createElement('label');
+                label.className = 'sf-form-label';
+                label.setAttribute('for', f.id);
+                label.innerText = t[f.labelKey];
+                
+                const input = document.createElement('input');
+                input.className = 'sf-form-input';
+                input.type = f.type || 'text';
+                input.id = f.id;
+                input.value = f.val;
+                if (f.readonly) input.setAttribute('readonly', 'readonly');
+                
+                group.appendChild(label);
+                group.appendChild(input);
+                contentDiv.appendChild(group);
+            });
+
+            // Toggle Save Button
+            const saveBtn = document.getElementById('sf-save-btn');
+            saveBtn.style.display = config.showSave ? 'block' : 'none';
+
+            // Hide success msg if it was shown previously
+            document.getElementById('sf-success-msg').style.display = 'none';
+
+            // Switch views
+            switchViews('view-dashboard', 'view-subpage');
+        };
+
+        window.closeSubpage = function() {
+            switchViews('view-subpage', 'view-dashboard');
+        };
+
+        window.handleFormSubmit = function(e) {
+            e.preventDefault();
+            // Simulate API Call delay
+            const saveBtn = document.getElementById('sf-save-btn');
+            saveBtn.style.opacity = '0.7';
+            saveBtn.innerText = '...';
+
+            setTimeout(() => {
+                saveBtn.style.opacity = '1';
+                saveBtn.innerText = t.btnSave;
+                
+                const msg = document.getElementById('sf-success-msg');
+                msg.style.display = 'block';
+                
+                // Optional: Auto close after 2 seconds
+                setTimeout(() => {
+                    closeSubpage();
+                }, 1500);
+            }, 800);
+        };
+
+        function switchViews(fromId, toId) {
+            const fromView = document.getElementById(fromId);
+            const toView = document.getElementById(toId);
+            
+            fromView.classList.remove('active');
+            setTimeout(() => {
+                toView.classList.add('active');
+            }, 100); 
+        }
+    })();
+</script>
+
+</body>
+</html>
